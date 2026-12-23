@@ -1,0 +1,33 @@
+name: Build Chaos Reality
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Build
+        run: |
+          for z in $(find . -name 'chaos-reality*.zip'); do
+            mkdir -p unpacked
+            unzip -oq "$z" -d unpacked
+          done
+          FILE=$(grep -rl "^mod_id=chaos_reality" --include=gradle.properties . | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "Проект не найден"; find . -not -path './.git*'; exit 1
+          fi
+          cd "$(dirname "$FILE")"
+          gradle --no-daemon --no-configuration-cache build
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chaos-reality-jar
+          path: out/*.jar
